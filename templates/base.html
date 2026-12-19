@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="PoultryDetect — Transfer learning-based poultry disease classification for early detection and improved flock health management.">
+  <title>{% block title %}PoultryDetect — AI Poultry Health Diagnostics{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='assets/style.css') }}">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="{{ url_for('home') }}" class="brand" aria-label="PoultryDetect Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </span>
+        <span>Poultry<span class="brand-sub">Detect</span></span>
+      </a>
+
+      <nav aria-label="Primary Navigation">
+        <ul class="nav-links">
+          <li><a href="{{ url_for('home') }}" class="nav-link {% if request.endpoint == 'home' or request.endpoint == 'predict' %}active{% endif %}">Classifier</a></li>
+          <li><a href="{{ url_for('diseases') }}" class="nav-link {% if request.endpoint == 'diseases' %}active{% endif %}">Disease Guide</a></li>
+          <li><a href="{{ url_for('about') }}" class="nav-link {% if request.endpoint == 'about' %}active{% endif %}">About</a></li>
+          <li><a href="{{ url_for('contact') }}" class="nav-link {% if request.endpoint == 'contact' %}active{% endif %}">Contact</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <span class="status-pill" title="Inference model status">
+          <span class="status-dot {% if model_ready is defined and not model_ready %}offline{% endif %}"></span>
+          <span>{% if model_ready is defined and not model_ready %}Model Setup Required{% else %}MobileNetV2 Ready{% endif %}</span>
+        </span>
+        <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="mobile-nav">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <nav id="mobile-nav" class="mobile-nav" aria-label="Mobile Navigation">
+    <a href="{{ url_for('home') }}" class="nav-link {% if request.endpoint == 'home' or request.endpoint == 'predict' %}active{% endif %}">Classifier</a>
+    <a href="{{ url_for('diseases') }}" class="nav-link {% if request.endpoint == 'diseases' %}active{% endif %}">Disease Guide</a>
+    <a href="{{ url_for('about') }}" class="nav-link {% if request.endpoint == 'about' %}active{% endif %}">About</a>
+    <a href="{{ url_for('contact') }}" class="nav-link {% if request.endpoint == 'contact' %}active{% endif %}">Contact</a>
+  </nav>
+
+  <main id="main-content">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-brand">PoultryDetect</div>
+          <p style="margin:0;max-width:360px;line-height:1.55;">
+            AI-assisted poultry disease screening built with Transfer Learning (MobileNetV2) to help farmers and technicians spot common flock conditions early.
+          </p>
+        </div>
+        <div>
+          <h4 class="footer-title">Navigation</h4>
+          <ul class="footer-links">
+            <li><a href="{{ url_for('home') }}">Disease Classifier</a></li>
+            <li><a href="{{ url_for('diseases') }}">Disease Reference Guide</a></li>
+            <li><a href="{{ url_for('about') }}">About the Project</a></li>
+            <li><a href="{{ url_for('contact') }}">Contact Support</a></li>
+          </ul>
+        </div>
+        <div>
+          <h4 class="footer-title">Advisory Notice</h4>
+          <p style="margin:0;line-height:1.55;font-size:0.84rem;color:#94a3b8;">
+            Predictions are generated for early screening and educational support only. Always confirm suspected infections with a qualified poultry veterinarian before administering medication.
+          </p>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>PoultryDetect &middot; Transfer Learning Poultry Health Management</span>
+        <span>Project Team ID: LTVIP2025TMID42122</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Image Preview Modal -->
+  <div id="image-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="modal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <strong id="modal-title">Image Preview</strong>
+        <button type="button" id="modal-close" class="btn btn-ghost btn-sm" aria-label="Close preview">Close</button>
+      </div>
+      <div class="modal-body">
+        <img id="modal-img" src="" alt="Full-size poultry sample preview">
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="{{ url_for('static', filename='assets/app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
