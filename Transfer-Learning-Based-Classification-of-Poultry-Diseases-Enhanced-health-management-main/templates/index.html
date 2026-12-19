@@ -1,0 +1,464 @@
+{% extends "base.html" %}
+{% block title %}PoultryDetect — AI Poultry Disease Classifier{% endblock %}
+
+{% block content %}
+<!-- Hero Section with Modern Poultry Farm Visual -->
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="reveal in-view">
+      <span class="eyebrow">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>
+        </svg>
+        Transfer Learning &middot; MobileNetV2
+      </span>
+      <h1>Early Poultry Disease Screening in <span>Seconds</span></h1>
+      <p class="hero-lead">
+        Upload a poultry or fecal sample image to screen for Coccidiosis, Newcastle Disease, Salmonella, or healthy status — complete with class-by-class confidence scores and immediate biosecurity guidance.
+      </p>
+      <div class="hero-cta">
+        <a href="#classifier" class="btn btn-primary btn-lg">Start Screening</a>
+        <a href="{{ url_for('diseases') }}" class="btn btn-secondary btn-lg">Disease Guide</a>
+      </div>
+    </div>
+
+    <div class="hero-visual reveal in-view delay-1">
+      <img src="{{ url_for('static', filename='images/hero-flock.jpg') }}" alt="Healthy poultry flock in a clean sunlit ventilated barn">
+      <div class="hero-visual-caption">
+        <span>Smart Flock Health Monitoring</span>
+        <span class="pill">4-Class AI</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Compact Metrics Strip (verified from project report) -->
+<section class="stats-strip" aria-label="Model overview">
+  <div class="container stats-strip-grid">
+    <div class="stat-card reveal">
+      <div class="stat-value" data-count-to="94.1" data-decimals="1" data-suffix="%">94.1%</div>
+      <div class="stat-label">Reported Model Accuracy</div>
+    </div>
+    <div class="stat-card reveal delay-1">
+      <div class="stat-value" data-count-to="{{ disease_count or 4 }}" data-decimals="0">4</div>
+      <div class="stat-label">Diagnostic Classes</div>
+    </div>
+    <div class="stat-card reveal delay-2">
+      <div class="stat-value" data-count-to="224" data-decimals="0" data-suffix="px">224px</div>
+      <div class="stat-label">RGB Input Resolution</div>
+    </div>
+    <div class="stat-card reveal delay-3">
+      <div class="stat-value" data-count-to="93.6" data-decimals="1" data-suffix="%">93.6%</div>
+      <div class="stat-label">Reported F1 Score</div>
+    </div>
+  </div>
+</section>
+
+<!-- Diagnostic Workspace -->
+<section id="classifier" class="section">
+  <div class="container">
+    {% if model_ready is defined and not model_ready and model_error %}
+    <div class="alert alert-warning" role="alert">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px" aria-hidden="true">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>
+      </svg>
+      <div><strong>Model Notice:</strong> {{ model_error }}</div>
+    </div>
+    {% endif %}
+
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Diagnostic Workspace</h2>
+        <p class="section-subtitle">Drop an image, select from file, or test with an existing sample image below.</p>
+      </div>
+    </div>
+
+    <div class="workspace-grid">
+      <!-- Upload Card -->
+      <div class="card reveal">
+        <div class="card-header">
+          <h3 class="card-title">1. Sample Input</h3>
+          <span class="badge badge-success">JPG &middot; PNG &middot; WebP &middot; BMP</span>
+        </div>
+
+        <form id="predict-form" action="{{ url_for('predict') }}" method="POST" enctype="multipart/form-data" novalidate>
+          <input type="file" id="file-input" name="file" accept="image/jpeg,image/png,image/webp,image/bmp" class="sr-only">
+          <input type="hidden" id="sample-file-input" name="sample_file" value="">
+
+          <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload poultry or fecal sample image">
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </div>
+            <p class="dropzone-title">Drag &amp; drop your sample image here</p>
+            <p class="dropzone-hint">or click to browse files (max 10 MB, resized to 224&times;224 RGB)</p>
+          </div>
+
+          <div id="preview-wrap" class="preview-wrap">
+            <img id="preview-img" class="preview-img" src="" alt="Selected sample preview">
+            <div class="scan-overlay" aria-hidden="true">
+              <div class="scan-line"></div>
+            </div>
+            <div class="preview-bar">
+              <span id="preview-name" class="preview-name">Selected image</span>
+              <div class="preview-actions">
+                <button type="button" id="preview-zoom-btn" class="preview-btn">Zoom</button>
+                <button type="button" id="preview-clear-btn" class="preview-btn">Remove</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="upload-actions">
+            <button type="submit" id="analyze-btn" class="btn btn-primary btn-block">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+              </svg>
+              Analyze Image
+            </button>
+            <button type="button" id="reset-btn" class="btn btn-secondary">Reset</button>
+          </div>
+        </form>
+
+        {% if samples %}
+        <div class="samples-block">
+          <p class="samples-label">Try with existing sample images</p>
+          <div class="samples-grid">
+            {% for sample in samples %}
+            <button type="button"
+                    class="sample-tile"
+                    data-filename="{{ sample.filename }}"
+                    data-url="{{ sample.url }}"
+                    data-title="{{ sample.title }}">
+              <img src="{{ sample.url }}" alt="{{ sample.title }}" loading="lazy">
+              <span>{{ sample.title }}</span>
+            </button>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- Result Card -->
+      <div class="card reveal delay-1">
+        <div class="card-header">
+          <h3 class="card-title">2. Classification Result</h3>
+          <span class="meta-chip" id="res-meta">
+            {% if result %}{{ result.inference_ms }} ms &middot; {{ result.filename }}{% else %}Awaiting input{% endif %}
+          </span>
+        </div>
+
+        <div id="result-error" class="alert alert-danger" role="alert" style="{% if error %}display:flex{% else %}display:none{% endif %}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" style="flex-shrink:0;margin-top:2px" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+          <span class="alert-text">{{ error or '' }}</span>
+        </div>
+
+        <!-- Empty State -->
+        <div id="result-empty" class="empty-state" style="{% if result %}display:none{% endif %}">
+          <div class="empty-icon" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <path d="M12 18v-6"/><path d="M9 15h6"/>
+            </svg>
+          </div>
+          <h3>Ready for Analysis</h3>
+          <p>Upload a clear, well-lit image of a poultry or fecal sample on the left to view predicted disease probabilities and recommended care steps.</p>
+        </div>
+
+        <!-- Loading Skeleton -->
+        <div id="result-skeleton" class="skeleton-wrap" aria-live="polite" aria-label="Analyzing image">
+          <div class="skeleton-line sm"></div>
+          <div class="skeleton-line lg"></div>
+          <div class="skeleton-line md"></div>
+          <div class="skeleton-box"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line"></div>
+          <div class="skeleton-line md"></div>
+        </div>
+
+        <!-- Result Panel -->
+        <div id="result-panel" class="result-panel {% if result %}visible{% endif %}">
+          <div class="result-top">
+            <div class="result-meta">
+              <span id="res-badge" class="badge badge-{{ result.severity_level if result else 'success' }}">
+                {{ result.severity if result else 'Result' }}
+              </span>
+              <h2 id="res-disease" class="result-disease">{{ result.predicted_class if result else '' }}</h2>
+              <p id="res-subtitle" class="result-subtitle">{{ result.short_title if result else '' }}</p>
+            </div>
+            <div class="ring-wrap" aria-label="Confidence score">
+              <svg width="92" height="92" viewBox="0 0 92 92">
+                <circle class="ring-bg" cx="46" cy="46" r="38"/>
+                <circle id="res-ring" class="ring-progress {{ result.severity_level if result else 'success' }}" cx="46" cy="46" r="38" stroke-dasharray="238.76" stroke-dashoffset="238.76"/>
+              </svg>
+              <div class="ring-label">
+                <span id="res-ring-pct">{{ '%.1f'|format(result.confidence) if result else '0.0' }}%</span>
+                <small>Conf.</small>
+              </div>
+            </div>
+          </div>
+
+          <div class="prob-section">
+            <h4 class="sub-heading">Class Probability Breakdown</h4>
+            <div id="res-probs" class="prob-list">
+              {% if result %}
+                {% for p in result.probabilities %}
+                <div class="prob-item {% if p.is_top %}is-top{% endif %}">
+                  <div class="prob-item-head">
+                    <span>{{ p.label }}</span>
+                    <span>{{ '%.2f'|format(p.probability) }}%</span>
+                  </div>
+                  <div class="prob-track">
+                    <div class="prob-fill {{ p.severity_level }}" style="width: {{ p.probability }}%"></div>
+                  </div>
+                </div>
+                {% endfor %}
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="advice-box">
+            <h4>Recommended Veterinary Guidance</h4>
+            <p id="res-treatment">{{ result.treatment if result else '' }}</p>
+            <ul id="res-actions" class="action-list">
+              {% if result %}
+                {% for act in result.immediate_actions %}
+                <li>{{ act }}</li>
+                {% endfor %}
+              {% endif %}
+            </ul>
+          </div>
+
+          <div class="result-footer no-print">
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" id="download-report-btn" class="btn btn-secondary btn-sm">Export JSON</button>
+              <button type="button" id="print-report-btn" class="btn btn-secondary btn-sm">Print Report</button>
+            </div>
+            <a href="{{ url_for('diseases') }}" class="btn btn-ghost btn-sm">Full Disease Guide &rarr;</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Supported Conditions Overview -->
+{% if diseases %}
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Supported Diagnostic Conditions</h2>
+        <p class="section-subtitle">Quick overview of all four classes covered by the MobileNetV2 model.</p>
+      </div>
+      <a href="{{ url_for('diseases') }}" class="btn btn-secondary btn-sm">View Full Guide</a>
+    </div>
+    <div class="classes-grid">
+      {% for d in diseases %}
+      <article class="mini-class-card reveal">
+        <span class="badge badge-{{ d.severity_level }}" style="align-self:flex-start;">{{ d.severity }}</span>
+        <h3>{{ d.name }}</h3>
+        <p>{{ d.short_title }}. {{ d.summary[:105] }}{% if d.summary|length > 105 %}...{% endif %}</p>
+        <a href="{{ url_for('diseases') }}" style="font-size:0.84rem;font-weight:600;margin-top:4px;">Symptoms &amp; care &rarr;</a>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Scan History -->
+<section class="section history-section">
+  <div class="container">
+    <div class="section-header">
+      <div>
+        <h2 class="section-title">Recent Scan History</h2>
+        <p class="section-subtitle">Stored locally in your app instance for flock health tracking.</p>
+      </div>
+      <button type="button" id="history-clear-btn" class="btn btn-danger-ghost">Clear History</button>
+    </div>
+
+    <div class="toolbar">
+      <input type="search" id="history-search" class="input" placeholder="Search filename or disease..." aria-label="Search scan history">
+      <select id="history-filter" class="select" aria-label="Filter scan history by disease class">
+        <option value="all">All Classes</option>
+        <option value="Coccidiosis">Coccidiosis</option>
+        <option value="Healthy">Healthy</option>
+        <option value="Newcastle">Newcastle</option>
+        <option value="Salmonella">Salmonella</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>File</th>
+            <th>Prediction</th>
+            <th>Confidence</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="history-body">
+          {% if history %}
+            {% for item in history %}
+            <tr>
+              <td>{{ item.timestamp[:16].replace('T', ' ') }} UTC</td>
+              <td>{{ item.filename }}</td>
+              <td><span class="badge badge-{{ item.severity_level }}">{{ item.predicted_class }}</span></td>
+              <td><strong>{{ '%.2f'|format(item.confidence) }}%</strong></td>
+              <td><button type="button" class="btn btn-danger-ghost" data-delete-id="{{ item.id }}">Delete</button></td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr>
+              <td colspan="5" style="text-align:center;color:var(--ink-500);padding:26px;">
+                No scans recorded yet. Analyze an image above to build your flock history.
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Image Capture Best Practices -->
+<section class="section section-alt">
+  <div class="container media-split">
+    <div class="media-frame reveal">
+      <img src="{{ url_for('static', filename='images/sample-kit.jpg') }}" alt="Clean field sampling kit with gloves and specimen container" loading="lazy">
+    </div>
+    <div class="media-copy reveal delay-1">
+      <span class="eyebrow">Best Practices</span>
+      <h2>How to Capture Clear Sample Photos</h2>
+      <p>Model confidence depends strongly on lighting, focus, and framing. Follow these quick guidelines before uploading:</p>
+      <ul class="check-list">
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Use even, natural daylight and avoid harsh shadows or flash glare.</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Hold the camera steady and center the sample so it fills most of the frame.</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Wear disposable gloves and wash hands after handling litter or droppings.</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Upload sharp JPG, PNG, WebP, or BMP files under 10 MB.</span>
+        </li>
+      </ul>
+      <a href="#classifier" class="btn btn-primary">Upload a Sample</a>
+    </div>
+  </div>
+</section>
+
+<!-- Biosecurity & Veterinary Support -->
+<section class="section">
+  <div class="container media-split reverse">
+    <div class="media-frame reveal">
+      <img src="{{ url_for('static', filename='images/biosecurity-coop.jpg') }}" alt="Clean modern poultry house with dry wood shaving litter and automatic drinkers" loading="lazy">
+    </div>
+    <div class="media-copy reveal delay-1">
+      <span class="eyebrow">Flock Prevention</span>
+      <h2>Stronger Biosecurity Reduces Outbreak Risk</h2>
+      <p>Early AI screening works best alongside consistent daily housing hygiene, dry bedding management, and routine vaccination schedules.</p>
+      <ul class="check-list">
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Keep wood-shaving or straw litter dry to interrupt Coccidiosis cycles.</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Sanitize drinkers and feed lines regularly to prevent Salmonella spread.</span>
+        </li>
+        <li>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>Isolate visibly weak birds early and enforce footbath entry controls.</span>
+        </li>
+      </ul>
+      <a href="{{ url_for('diseases') }}" class="btn btn-secondary">Explore Biosecurity Guide</a>
+    </div>
+  </div>
+</section>
+
+<!-- Frequently Asked Questions -->
+<section class="section section-alt">
+  <div class="container">
+    <div class="section-header" style="justify-content:center;text-align:center;">
+      <div>
+        <h2 class="section-title">Frequently Asked Questions</h2>
+        <p class="section-subtitle">Key details on how PoultryDetect analyzes samples and protects your data.</p>
+      </div>
+    </div>
+    <div class="faq-grid">
+      <div class="accordion-item">
+        <button type="button" class="accordion-btn" aria-expanded="false">
+          <span>Can PoultryDetect replace a poultry veterinarian?</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="accordion-panel">
+          <div class="accordion-panel-inner">
+            No. PoultryDetect is designed as an early visual screening and decision-support tool. Always confirm suspected infections — especially critical diseases like Newcastle Disease or Salmonella — with a licensed veterinarian before giving medication.
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item">
+        <button type="button" class="accordion-btn" aria-expanded="false">
+          <span>Where are my uploaded images and scan history stored?</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="accordion-panel">
+          <div class="accordion-panel-inner">
+            Uploaded images are processed in memory for inference and are not written to third-party servers. Prediction metadata is logged locally in <code>instance/scan_history.json</code> and can be deleted individually or cleared at any time.
+          </div>
+        </div>
+      </div>
+      <div class="accordion-item">
+        <button type="button" class="accordion-btn" aria-expanded="false">
+          <span>What model architecture powers the classifier?</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div class="accordion-panel">
+          <div class="accordion-panel-inner">
+            The Flask server runs your pre-trained TensorFlow/Keras MobileNetV2 model (<code>poultry_disease_model.h5</code>) on RGB images resized to 224&times;224 pixels and scaled to [0, 1].
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Closing CTA Banner -->
+<section class="section">
+  <div class="container">
+    <div class="cta-banner reveal">
+      <div>
+        <h2>Need Veterinary Guidance or Technical Support?</h2>
+        <p>Browse our full disease reference or send feedback directly through the project contact page.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="{{ url_for('contact') }}" class="btn btn-light btn-lg">Contact Support</a>
+        <a href="{{ url_for('about') }}" class="btn btn-secondary btn-lg" style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.28);color:#fff;">About Project</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if result %}
+<script>
+  window.__INITIAL_RESULT__ = {{ result | tojson }};
+</script>
+{% endif %}
+{% endblock %}
