@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Environment & runtime state
+.env
+instance/
+
+# Testing & IDE
+.pytest_cache/
+.coverage
+.vscode/
+.idea/
+.DS_Store
+
+# Training outputs
+resnet18/
+data/
